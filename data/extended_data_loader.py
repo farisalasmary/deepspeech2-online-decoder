@@ -20,6 +20,18 @@ windows = {'hamming': scipy.signal.hamming, 'hann': scipy.signal.hann, 'blackman
            'bartlett': scipy.signal.bartlett}
 
 
+def _get_audio_conf_value(audio_conf, key, default=None):
+    try:
+        return audio_conf[key]
+    except (KeyError, TypeError):
+        return getattr(audio_conf, key, default)
+
+
+def _get_window_function(window):
+    window_value = getattr(window, 'value', window)
+    return windows.get(str(window_value), windows['hamming'])
+
+
 def load_audio(path):
     sample_rate, sound = read(path)
     sound = sound.astype('float32') / 32767  # normalize audio
@@ -125,17 +137,17 @@ class SpectrogramParser(AudioParser):
         :param spec_augment(default False): Apply simple spectral augmentation to mel spectograms
         """
         super(SpectrogramParser, self).__init__()
-        self.window_stride = audio_conf['window_stride']
-        self.window_size = audio_conf['window_size']
-        self.sample_rate = audio_conf['sample_rate']
-        self.window = windows.get(audio_conf['window'], windows['hamming'])
+        self.window_stride = _get_audio_conf_value(audio_conf, 'window_stride', 0.01)
+        self.window_size = _get_audio_conf_value(audio_conf, 'window_size', 0.02)
+        self.sample_rate = _get_audio_conf_value(audio_conf, 'sample_rate', 16000)
+        self.window = _get_window_function(_get_audio_conf_value(audio_conf, 'window', 'hamming'))
         self.normalize = normalize
         self.speed_volume_perturb = speed_volume_perturb
         self.spec_augment = spec_augment
-        self.noiseInjector = NoiseInjection(audio_conf['noise_dir'], self.sample_rate,
-                                            audio_conf['noise_levels']) if audio_conf.get(
-            'noise_dir') is not None else None
-        self.noise_prob = audio_conf.get('noise_prob')
+        noise_dir = _get_audio_conf_value(audio_conf, 'noise_dir')
+        noise_levels = _get_audio_conf_value(audio_conf, 'noise_levels', (0, 0.5))
+        self.noiseInjector = NoiseInjection(noise_dir, self.sample_rate, noise_levels) if noise_dir is not None else None
+        self.noise_prob = _get_audio_conf_value(audio_conf, 'noise_prob')
 
     def parse_audio(self, audio_path):
         if self.speed_volume_perturb:
@@ -182,17 +194,17 @@ class OnlineSpectrogramParser:
         :param speed_volume_perturb(default False): Apply random tempo and gain perturbations
         :param spec_augment(default False): Apply simple spectral augmentation to mel spectograms
         """
-        self.window_stride = audio_conf['window_stride']
-        self.window_size = audio_conf['window_size']
-        self.sample_rate = audio_conf['sample_rate']
-        self.window = windows.get(audio_conf['window'], windows['hamming'])
+        self.window_stride = _get_audio_conf_value(audio_conf, 'window_stride', 0.01)
+        self.window_size = _get_audio_conf_value(audio_conf, 'window_size', 0.02)
+        self.sample_rate = _get_audio_conf_value(audio_conf, 'sample_rate', 16000)
+        self.window = _get_window_function(_get_audio_conf_value(audio_conf, 'window', 'hamming'))
         self.normalize = normalize
         self.speed_volume_perturb = speed_volume_perturb
         self.spec_augment = spec_augment
-        self.noiseInjector = NoiseInjection(audio_conf['noise_dir'], self.sample_rate,
-                                            audio_conf['noise_levels']) if audio_conf.get(
-            'noise_dir') is not None else None
-        self.noise_prob = audio_conf.get('noise_prob')
+        noise_dir = _get_audio_conf_value(audio_conf, 'noise_dir')
+        noise_levels = _get_audio_conf_value(audio_conf, 'noise_levels', (0, 0.5))
+        self.noiseInjector = NoiseInjection(noise_dir, self.sample_rate, noise_levels) if noise_dir is not None else None
+        self.noise_prob = _get_audio_conf_value(audio_conf, 'noise_prob')
 
     def parse_audio(self, signal_txt):
         y = load_audio_from_txt(signal_txt, sample_rate=44100)   
